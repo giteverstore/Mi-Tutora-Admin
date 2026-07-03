@@ -1,0 +1,43 @@
+export const REPORT_ACTION_COPY = {
+  assign_to_me: {
+    title: 'Assign this report to yourself?',
+    description: 'The report will be moved to Under Review and assigned to you.',
+    confirmLabel: 'Assign to Me',
+    confirmColor: 'warning',
+    needsReason: false,
+  },
+  mark_in_progress: {
+    title: 'Mark this report as in progress?',
+    description: 'The report status will be moved to Under Review.',
+    confirmLabel: 'Mark In Progress',
+    confirmColor: 'warning',
+    needsReason: false,
+  },
+  resolved: {
+    title: 'Resolve this report?',
+    description: 'The report will be marked as resolved. Resolution notes are required.',
+    confirmLabel: 'Resolve',
+    confirmColor: 'success',
+    needsReason: true,
+    reasonLabel: 'Resolution Notes *',
+    reasonPlaceholder: 'Describe the outcome and resolution...',
+  },
+  rejected: {
+    title: 'Reject this report?',
+    description: 'The report will be dismissed. Please provide a reason.',
+    confirmLabel: 'Reject',
+    confirmColor: 'error',
+    needsReason: true,
+    reasonLabel: 'Rejection Reason *',
+    reasonPlaceholder: 'Enter reason for rejection...',
+  },
+  escalate: {
+    title: 'Escalate this report?',
+    description: 'An escalation note will be added to the timeline. The report remains under review.',
+    confirmLabel: 'Escalate',
+    confirmColor: 'info',
+    needsReason: true,
+    reasonLabel: 'Escalation Notes *',
+    reasonPlaceholder: 'Why is this report being escalated?',
+  },
+};

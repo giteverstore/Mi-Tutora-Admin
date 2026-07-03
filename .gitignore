@@ -1,0 +1,96 @@
+# ==========================
+# Logs
+# ==========================
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ==========================
+# Dependencies
+# ==========================
+node_modules
+
+# ==========================
+# Build
+# ==========================
+dist
+dist-ssr
+coverage
+
+# ==========================
+# Environment Files
+# ==========================
+.env
+.env.*
+!.env.example
+
+# ==========================
+# Firebase
+# ==========================
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Service Accounts
+serviceAccount.json
+service-account.json
+firebase-adminsdk*.json
+*-firebase-adminsdk-*.json
+
+# ==========================
+# Claude / AI
+# ==========================
+CLAUDE.md
+.claude/
+.claude-cache/
+.ai/
+.cursor/
+.cursor-cache/
+
+# Claude generated docs
+docs/
+
+# Temporary prompts
+prompts/
+scratch/
+notes/
+
+# ==========================
+# Local scripts
+# ==========================
+scripts/*.local.*
+scripts/temp*
+scripts/debug*
+
+# ==========================
+# IDE
+# ==========================
+.vscode/*
+!.vscode/extensions.json
+
+.idea
+.DS_Store
+Thumbs.db
+
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.tmp
+
+# ==========================
+# Local data
+# ==========================
+*.sqlite
+*.db
+*.bak
+
+# ==========================
+# Misc
+# ==========================
+*.local
