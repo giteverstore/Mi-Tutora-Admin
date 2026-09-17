@@ -38,8 +38,16 @@ ui-debug.log
 # Service Accounts
 serviceAccount.json
 service-account.json
+serviceAccount*.json
+service-account*.json
+firebase-service-account*.json
+google-application-credentials*.json
 firebase-adminsdk*.json
 *-firebase-adminsdk-*.json
+
+# Private keys
+*.pem
+*.key
 
 # ==========================
 # Claude / AI

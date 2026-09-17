@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getTutors,
   suspendTutor as serviceSuspend,
@@ -17,26 +18,19 @@ const INITIAL_FILTERS = {
   mode: ALL_VALUE,
 };
 
+const TUTORS_KEY = ['tutors'];
+// Stable fallback reference — `data ?? []` would create a new array (and
+// invalidate every memo/callback that depends on it) on each render before
+// the query resolves.
+const EMPTY_TUTORS = [];
+
 export default function useTutors() {
-  const [tutors, setTutors] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState(INITIAL_FILTERS);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    getTutors()
-      .then((data) => {
-        if (!cancelled) { setTutors(data); setLoading(false); }
-      })
-      .catch((err) => {
-        if (!cancelled) { setError(err); setLoading(false); }
-      });
-    return () => { cancelled = true; };
-  }, []);
+  const { data, isPending, error } = useQuery({ queryKey: TUTORS_KEY, queryFn: getTutors });
+  const tutors = data ?? EMPTY_TUTORS;
 
   const setFilter = useCallback((key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
@@ -93,35 +87,66 @@ export default function useTutors() {
     suspended: tutors.filter((t) => t.accountStatus === 'suspended').length,
   }), [tutors]);
 
-  const updateTutorLocal = useCallback((id, changes) => {
-    setTutors((prev) => prev.map((t) => (t.id === id ? { ...t, ...changes } : t)));
-  }, []);
+  // Every mutation patches only the ['tutors'] cache entry in place (no
+  // refetch, no cross-entity invalidation) — the same instant-update UX the
+  // old local setState gave, just backed by the query cache instead.
+  const patchTutor = useCallback(
+    (id, changes) => {
+      queryClient.setQueryData(TUTORS_KEY, (prev) =>
+        prev?.map((t) => (t.id === id ? { ...t, ...changes } : t)),
+      );
+    },
+    [queryClient],
+  );
 
-  const suspend = useCallback(async (id, reason) => {
-    await serviceSuspend(id, reason);
-    updateTutorLocal(id, { accountStatus: 'suspended', statusReason: reason ?? '' });
-  }, [updateTutorLocal]);
+  const suspendMutation = useMutation({
+    mutationFn: ({ id, reason, name }) => serviceSuspend(id, reason, name),
+    onSuccess: (_result, { id, reason }) => patchTutor(id, { accountStatus: 'suspended', statusReason: reason ?? '' }),
+  });
 
-  const reactivate = useCallback(async (id) => {
-    await serviceReactivate(id);
-    updateTutorLocal(id, { accountStatus: 'active', statusReason: '' });
-  }, [updateTutorLocal]);
+  const reactivateMutation = useMutation({
+    mutationFn: ({ id, name }) => serviceReactivate(id, name),
+    onSuccess: (_result, { id }) => patchTutor(id, { accountStatus: 'active', statusReason: '' }),
+  });
 
-  const terminate = useCallback(async (id) => {
-    await serviceTerminate(id);
-    updateTutorLocal(id, { accountStatus: 'terminated' });
-  }, [updateTutorLocal]);
+  const terminateMutation = useMutation({
+    mutationFn: ({ id }) => serviceTerminate(id),
+    onSuccess: (_result, { id }) => patchTutor(id, { accountStatus: 'terminated' }),
+  });
 
-  const resetVerification = useCallback(async (id) => {
-    await serviceResetVerification(id);
-    updateTutorLocal(id, { verificationStatus: 'not_submitted', reviewAction: null });
-  }, [updateTutorLocal]);
+  const resetVerificationMutation = useMutation({
+    mutationFn: ({ id }) => serviceResetVerification(id),
+    onSuccess: (_result, { id }) => patchTutor(id, { verificationStatus: 'not_submitted', reviewAction: null }),
+  });
+
+  const suspend = useCallback(
+    (id, reason) => {
+      const tutor = tutors.find((t) => t.id === id);
+      return suspendMutation.mutateAsync({ id, reason, name: tutor?.name });
+    },
+    [tutors, suspendMutation],
+  );
+
+  const reactivate = useCallback(
+    (id) => {
+      const tutor = tutors.find((t) => t.id === id);
+      return reactivateMutation.mutateAsync({ id, name: tutor?.name });
+    },
+    [tutors, reactivateMutation],
+  );
+
+  const terminate = useCallback((id) => terminateMutation.mutateAsync({ id }), [terminateMutation]);
+
+  const resetVerification = useCallback(
+    (id) => resetVerificationMutation.mutateAsync({ id }),
+    [resetVerificationMutation],
+  );
 
   return {
     tutors,
     filteredTutors,
     summary,
-    loading,
+    loading: isPending,
     error,
     searchTerm,
     setSearchTerm,

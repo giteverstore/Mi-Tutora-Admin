@@ -1,13 +1,15 @@
 import {
   collection,
   doc,
-  getDoc,
+  documentId,
   query,
   orderBy,
   where,
   getDocs,
   writeBatch,
   serverTimestamp,
+  limit,
+  onSnapshot,
 } from 'firebase/firestore';
 import { ref, getDownloadURL } from 'firebase/storage';
 import { db, auth, storage } from '../firebase/config';
@@ -15,6 +17,8 @@ import { db, auth, storage } from '../firebase/config';
 const REPORTS_COL = 'reports';
 const USERS_COL = 'users';
 const HISTORY_SUB = 'history';
+const OPEN_REPORT_STATUSES = ['SUBMITTED', 'UNDER_REVIEW'];
+const PRIORITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
 
 function deriveStatus(firestoreStatus) {
   switch (firestoreStatus) {
@@ -102,7 +106,18 @@ function fromFirestore(snap) {
   };
 }
 
-// Batch-fetch display names from the users collection for unique tutor/parent UIDs.
+const ID_IN_CHUNK_SIZE = 30; // Firestore's `in` operator max comparison values
+
+function chunk(items, size) {
+  const chunks = [];
+  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
+  return chunks;
+}
+
+// Batch-fetch display names from the users collection for unique tutor/parent
+// UIDs — one where(documentId(), 'in', ids) query per 30 ids instead of one
+// getDoc() round trip per id, cutting request count roughly 30x for a queue
+// with many distinct reporters/targets.
 async function resolveNames(reports) {
   const tutorIds = [...new Set(reports.map((r) => r.tutorId).filter(Boolean))];
   const parentIds = [...new Set(reports.map((r) => r.parentId).filter(Boolean))];
@@ -112,12 +127,12 @@ async function resolveNames(reports) {
 
   const nameMap = {};
   await Promise.all(
-    allIds.map(async (uid) => {
+    chunk(allIds, ID_IN_CHUNK_SIZE).map(async (ids) => {
       try {
-        const snap = await getDoc(doc(db, USERS_COL, uid));
-        nameMap[uid] = snap.exists() ? (snap.data().name ?? '') : '';
+        const snap = await getDocs(query(collection(db, USERS_COL), where(documentId(), 'in', ids)));
+        snap.docs.forEach((d) => { nameMap[d.id] = d.data().name ?? ''; });
       } catch {
-        nameMap[uid] = '';
+        ids.forEach((uid) => { nameMap[uid] = ''; });
       }
     }),
   );
@@ -151,6 +166,27 @@ export const ReportsRepository = {
     const snap = await getDocs(q);
     const reports = snap.docs.map(fromFirestore);
     return resolveNames(reports);
+  },
+
+  // Live counterpart of the dashboard's open-reports sample — same filter/limit
+  // and priority sort as before, pushed via onSnapshot. Reuses fromFirestore;
+  // skips resolveNames() since the dashboard panel doesn't display tutor/parent names.
+  subscribeToOpenReports(onData, { limitCount = 6, onError } = {}) {
+    const q = query(
+      collection(db, REPORTS_COL),
+      where('status', 'in', OPEN_REPORT_STATUSES),
+      limit(limitCount),
+    );
+    return onSnapshot(
+      q,
+      (snap) => {
+        const reports = snap.docs
+          .map(fromFirestore)
+          .sort((a, b) => (PRIORITY_ORDER[a.priority] ?? 3) - (PRIORITY_ORDER[b.priority] ?? 3));
+        onData(reports);
+      },
+      onError,
+    );
   },
 
   async getHistory(reportId) {
@@ -287,6 +323,13 @@ export const ReportsRepository = {
 
   async getByTutorId(tutorId) {
     const q = query(collection(db, REPORTS_COL), where('tutorId', '==', tutorId));
+    const snap = await getDocs(q);
+    const reports = snap.docs.map(fromFirestore);
+    return reports.sort((a, b) => new Date(b.createdAt ?? 0) - new Date(a.createdAt ?? 0));
+  },
+
+  async getByStudentId(studentId) {
+    const q = query(collection(db, REPORTS_COL), where('studentId', '==', studentId));
     const snap = await getDocs(q);
     const reports = snap.docs.map(fromFirestore);
     return reports.sort((a, b) => new Date(b.createdAt ?? 0) - new Date(a.createdAt ?? 0));

@@ -34,6 +34,7 @@ import ReportNotesTab from '../components/reports/details/ReportNotesTab';
 import ReportTimelineTab from '../components/reports/details/ReportTimelineTab';
 import ReportRefundTab from '../components/reports/details/ReportRefundTab';
 import useReports from '../hooks/useReports';
+import { useTablePagination } from '../hooks/useTablePagination';
 
 const REPORT_FILTERS = getReportFilters();
 
@@ -64,6 +65,8 @@ function Reports() {
   const [rowActionReason, setRowActionReason] = useState('');
 
   const selectedItem = useMemo(() => reports.find((item) => item.id === selectedId) ?? null, [reports, selectedId]);
+
+  const { pageRows, paginationConfig } = useTablePagination(filteredReports);
 
   const summaryCards = [
     { id: 'open',        label: 'Open Reports', value: summary.open,        icon: HourglassEmptyOutlinedIcon, color: 'warning' },
@@ -149,7 +152,8 @@ function Reports() {
 
       <EntityTable
         columns={reportTableColumns}
-        rows={filteredReports}
+        rows={pageRows}
+        paginationConfig={paginationConfig}
         loading={loading}
         onRowClick={handleReview}
         renderRowActions={(item) => (
@@ -161,11 +165,15 @@ function Reports() {
             onRequestReject={(i) => { setRowActionReason(''); setRowAction({ type: 'rejected', item: i }); }}
           />
         )}
-        emptyState={{
-          icon: SearchOffOutlinedIcon,
-          title: 'No reports match your search',
-          description: 'Try adjusting your search term or filters.',
-        }}
+        emptyState={
+          reports.length === 0
+            ? { title: 'No reports yet', description: 'Reports filed by tutors will appear here once submitted.' }
+            : {
+                icon: SearchOffOutlinedIcon,
+                title: 'No reports match your search',
+                description: 'Try adjusting your search term or filters.',
+              }
+        }
       />
 
       <EntityDetailsDrawer

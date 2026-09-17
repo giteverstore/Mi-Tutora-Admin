@@ -28,6 +28,7 @@ import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined
 import SchoolOutlinedIcon from '@mui/icons-material/SchoolOutlined';
 import { useAuth } from '../context/AuthContext';
 import { getAuthErrorCopy } from '../components/auth/authErrorMessages';
+import { getPreferences } from '../services/dashboardPreferencesService';
 
 function Login() {
   const { login, loading, error, clearError, isAuthenticated } = useAuth();
@@ -47,8 +48,12 @@ function Login() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     try {
-      await login(email, password, rememberMe);
-      navigate(location.state?.from?.pathname ?? '/', { replace: true });
+      const authUser = await login(email, password, rememberMe);
+      // A deep link that triggered the login redirect always wins; otherwise
+      // land on the admin's own saved preference or their role's default.
+      const deepLinkTarget = location.state?.from?.pathname;
+      const target = deepLinkTarget ?? (await getPreferences(authUser.role)).defaultLandingPage ?? '/';
+      navigate(target, { replace: true });
     } catch {
       // Error is already captured in AuthContext's state and rendered below.
     }
@@ -162,7 +167,7 @@ function Login() {
               </Stack>
             </Box>
 
-            <Accordion elevation={0} disableGutters sx={{ bgcolor: 'transparent', '&:before': { display: 'none' } }}>
+            {/* <Accordion elevation={0} disableGutters sx={{ bgcolor: 'transparent', '&:before': { display: 'none' } }}>
               <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 0, minHeight: 'auto' }}>
                 <Typography variant="caption" color="text.secondary">
                   Demo credentials (mock only)
@@ -184,7 +189,7 @@ function Login() {
                   </Typography>
                 </Stack>
               </AccordionDetails>
-            </Accordion>
+            </Accordion> */}
 
             <Typography variant="caption" color="text.secondary" align="center">
               Administrator access only. There is no public registration for this dashboard.

@@ -1,3 +1,4 @@
+import { Fragment, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Grid from '@mui/material/Grid';
 import Box from '@mui/material/Box';
@@ -44,13 +45,27 @@ import OperationalGoals from '../components/dashboard/OperationalGoals';
 import RevenuePlaceholder from '../components/dashboard/RevenuePlaceholder';
 import RecentlyViewedPanel from '../components/dashboard/RecentlyViewedPanel';
 import ExecutiveNotes from '../components/dashboard/ExecutiveNotes';
+import ActivityWidget from '../components/dashboard/ActivityWidget';
+import AnnouncementsWidget from '../components/dashboard/AnnouncementsWidget';
+import SystemEventsWidget from '../components/dashboard/SystemEventsWidget';
 import DashboardSection from '../components/dashboard/DashboardSection';
+import PreferencesDialog from '../components/dashboard/PreferencesDialog';
+import LiveIndicator from '../components/dashboard/LiveIndicator';
+import { useAuth } from '../context/AuthContext';
 import { useDashboard } from '../hooks/useDashboard';
+import { useDashboardPreferences } from '../hooks/useDashboardPreferences';
+import { useLivePendingVerifications } from '../hooks/useLivePendingVerifications';
+import { useLiveOpenReports } from '../hooks/useLiveOpenReports';
+import { REFRESH_INTERVAL_OPTIONS } from '../services/dashboardPreferencesService';
+import { getWorkspaceConfig } from '../services/workspaceConfigService';
+import { navItems } from '../routes/navConfig';
 import { formatNumber } from '../utils/format';
 import dayjs from '../utils/dayjs';
 
 const PRIORITY_COLOR = { critical: 'error', high: 'warning', medium: 'info', low: 'default' };
 
+// Full catalog. Role-based defaults (workspaceConfigService) pick a subset/order
+// of these ids for the Quick Actions grid — this array itself is role-agnostic.
 const QUICK_ACTIONS = [
   { id: 'verify',   label: 'Approve Verifications', icon: VerifiedOutlinedIcon,        href: '/verification',         color: 'success'  },
   { id: 'reports',  label: 'Review Reports',         icon: AssessmentOutlinedIcon,       href: '/reports',              color: 'error'    },
@@ -114,7 +129,64 @@ function TodayStatCell({ icon: Icon, label, value, color = 'primary', loading })
 
 function Dashboard() {
   const navigate = useNavigate();
-  const { data, loading, error, lastUpdated, refreshing, refresh } = useDashboard();
+  const { user } = useAuth();
+  const role = user?.role;
+  // Dashboard.jsx is the only place that knows about roles — it resolves the
+  // role's workspace config and feeds plain data (visibility/order/actions)
+  // down to widgets, none of which contain role-specific logic themselves.
+  // Memoized so live-listener re-renders (verifications/reports) don't
+  // recompute this and hand every widget a fresh object reference each tick.
+  const roleConfig = useMemo(() => getWorkspaceConfig(role), [role]);
+
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const {
+    preferences,
+    updatePreferences,
+    setWidgetVisible,
+    toggleSectionCollapsed,
+    reset: resetPreferences,
+  } = useDashboardPreferences(role);
+  const { data, loading, error, lastUpdated, refreshing, refresh } = useDashboard(preferences?.refreshInterval);
+
+  // Real-time (no polling): Pending Verification Queue + Critical/Open Reports.
+  // The reports subscription is shared by both the Open Reports panel and the
+  // Executive Alerts critical-report signal — a single listener, not two.
+  const livePendingVerifs = useLivePendingVerifications(6);
+  const liveOpenReports = useLiveOpenReports(6);
+
+  const isCompact = preferences?.compactMode ?? false;
+  const gridSpacing = isCompact ? 1.5 : 2.5;
+  const sectionSx = isCompact ? { mb: 2 } : { mb: 4 };
+  const isWidgetVisible = (key) => preferences?.visibleWidgets?.[key] !== false;
+  const isSectionCollapsed = (key) => preferences?.collapsedSections?.includes(key) ?? false;
+  const collapseProps = (key) => ({
+    collapsible: true,
+    collapsed: isSectionCollapsed(key),
+    onToggleCollapse: () => toggleSectionCollapsed(key),
+  });
+
+  // Preferences (if the admin has saved any) win over the role's default order.
+  const resolvedWidgetOrder = preferences?.widgetOrder ?? roleConfig.widgetOrder;
+
+  // Role-curated Quick Actions grid: quickActionIds pulls from the existing
+  // QUICK_ACTIONS catalog; navigationShortcutPaths resolves against the app's
+  // own nav catalog (routes/navConfig) instead of redefining labels/icons —
+  // reused, not duplicated. Deduped by destination. Memoized (paired with
+  // QuickActionGrid's React.memo) so it keeps a stable reference across
+  // unrelated dashboard re-renders instead of recreating on every tick.
+  const combinedQuickActions = useMemo(() => {
+    const roleQuickActions = roleConfig.quickActionIds
+      .map((id) => QUICK_ACTIONS.find((a) => a.id === id))
+      .filter(Boolean);
+    const roleShortcuts = roleConfig.navigationShortcutPaths
+      .map((path) => navItems.find((n) => n.path === path))
+      .filter(Boolean)
+      .map((n) => ({ id: `shortcut-${n.path}`, label: n.label, icon: n.icon, href: n.path, color: 'primary' }));
+    return [
+      ...roleQuickActions,
+      ...roleShortcuts.filter((s) => !roleQuickActions.some((a) => a.href === s.href)),
+    ];
+  }, [roleConfig]);
 
   const m = data?.metrics;
   const today = data?.today;
@@ -127,70 +199,28 @@ function Dashboard() {
     ? `Updated ${dayjs(lastUpdated).fromNow()}`
     : '';
 
-  return (
-    <>
-      <PageHeader
-        title="Executive Dashboard"
-        breadcrumbs={[{ label: 'Dashboard' }]}
-        action={
-          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-            {lastUpdatedStr && (
-              <Typography variant="caption" color="text.secondary">
-                {lastUpdatedStr}
-              </Typography>
-            )}
-            <Tooltip title="Refresh dashboard">
-              <span>
-                <IconButton
-                  size="small"
-                  onClick={refresh}
-                  disabled={loading || refreshing}
-                  color="primary"
-                >
-                  <RefreshIcon fontSize="small" sx={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
-                </IconButton>
-              </span>
-            </Tooltip>
-          </Stack>
-        }
-      />
-
-      {(loading || refreshing) && <LinearProgress sx={{ mb: 2, borderRadius: 1 }} />}
-
-      {error && (
-        <Alert severity="error" sx={{ mb: 3 }} action={<Button size="small" onClick={refresh}>Retry</Button>}>
-          Failed to load dashboard data. {error.message}
-        </Alert>
-      )}
-
-      {!loading && ps?.maintenanceMode && (
-        <Alert severity="warning" sx={{ mb: 3 }}>
-          Platform is currently in <strong>Maintenance Mode</strong>. The app is unavailable to users.
-        </Alert>
-      )}
-
-      {!loading && ps?.announcementEnabled && ps?.announcementTitle && (
-        <Alert severity="info" icon={<CampaignOutlinedIcon />} sx={{ mb: 3 }}>
-          Active announcement: <strong>{ps.announcementTitle}</strong>
-        </Alert>
-      )}
-
-      {/* ── SECTION 0: EXECUTIVE ALERTS ─────────────────────────────── */}
-      <DashboardSection title="Executive Alerts" subtitle="Real-time platform health and action items">
-        <AlertsWidget data={data} loading={loading} />
+  // Each entry is only rendered if isWidgetVisible(key) — hidden widgets are
+  // never mounted, so no hidden Firestore reads/listeners run for them either.
+  const sectionsByKey = {
+    alerts: (
+      <DashboardSection title="Executive Alerts" subtitle="Real-time platform health and action items" sx={sectionSx} {...collapseProps('alerts')}>
+        <AlertsWidget data={data} loading={loading} liveReports={liveOpenReports.items} />
       </DashboardSection>
+    ),
 
-      {/* ── SECTION 1: TOP METRICS ──────────────────────────────────── */}
+    metrics: (
       <DashboardSection
         title="Platform Metrics"
         subtitle="Live counts across all collections"
+        sx={sectionSx}
+        {...collapseProps('metrics')}
         action={
           <Typography variant="caption" color="text.secondary">
             Click a card to navigate
           </Typography>
         }
       >
-        <Grid container spacing={2.5}>
+        <Grid container spacing={gridSpacing}>
           <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2 }}>
             <MetricCard icon={SchoolOutlinedIcon}           label="Total Tutors"           value={m ? formatNumber(m.totalTutors) : null}          color="primary"   href="/tutors"        loading={loading && !m} />
           </Grid>
@@ -236,9 +266,10 @@ function Dashboard() {
           </Grid>
         </Grid>
       </DashboardSection>
+    ),
 
-      {/* ── SECTION 2: TODAY'S OPERATIONS ───────────────────────────── */}
-      <DashboardSection title="Today's Activity" subtitle={`Activity on ${dayjs().format('MMMM D, YYYY')}`}>
+    todayActivity: (
+      <DashboardSection title="Today's Activity" subtitle={`Activity on ${dayjs().format('MMMM D, YYYY')}`} sx={sectionSx} {...collapseProps('todayActivity')}>
         <SectionCard contentSx={{ py: 2 }}>
           <Grid container spacing={2} sx={{ textAlign: 'center' }}>
             {[
@@ -256,15 +287,17 @@ function Dashboard() {
           </Grid>
         </SectionCard>
       </DashboardSection>
+    ),
 
-      {/* ── SECTION 3: OPERATIONS HEALTH ────────────────────────────── */}
-      <DashboardSection title="Operations Health" subtitle="Items requiring admin attention">
-        <Grid container spacing={2.5}>
-          <Grid size={{ xs: 12, md: 4 }}>
+    operationsHealth: (
+      <DashboardSection title="Operations Health" subtitle="Items requiring admin attention" sx={sectionSx} {...collapseProps('operationsHealth')}>
+        <Grid container spacing={gridSpacing}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <OperationsWidget
               title="Pending Verification Queue"
-              items={ops?.pendingVerifList ?? []}
-              loading={loading && !ops}
+              items={livePendingVerifs.items}
+              loading={livePendingVerifs.loading}
+              indicator={<LiveIndicator />}
               viewAllHref="/verification"
               emptyText="No pending verifications"
               renderItem={(tutor) => (
@@ -275,7 +308,7 @@ function Dashboard() {
                   onClick={() => navigate(`/verification/${tutor.id}`)}
                 >
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="body2" fontWeight={600} noWrap>{tutor.name || 'Unnamed Tutor'}</Typography>
+                    <Typography variant="body2" fontWeight={600} noWrap>{tutor.tutorName || 'Unnamed Tutor'}</Typography>
                     <Typography variant="caption" color="text.secondary">{tutor.category || 'Category unknown'}</Typography>
                   </Box>
                   <Chip label="Pending" size="small" color="warning" variant="outlined" />
@@ -284,11 +317,12 @@ function Dashboard() {
             />
           </Grid>
 
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <OperationsWidget
               title="Open Reports"
-              items={ops?.openReportsList ?? []}
-              loading={loading && !ops}
+              items={liveOpenReports.items}
+              loading={liveOpenReports.loading}
+              indicator={<LiveIndicator />}
               viewAllHref="/reports"
               emptyText="No open reports"
               renderItem={(report) => (
@@ -308,7 +342,7 @@ function Dashboard() {
             />
           </Grid>
 
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid size={{ xs: 12, sm: 12, md: 4 }}>
             <SectionCard title="Tutor Activity" contentSx={{ pt: 0.5, pb: 1 }}>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1, mt: 0.5 }}>
                 Recently Registered (last 7 days)
@@ -348,23 +382,25 @@ function Dashboard() {
           </Grid>
         </Grid>
       </DashboardSection>
+    ),
 
-      {/* ── SECTION 4: SLA + OPERATIONAL GOALS ──────────────────────── */}
-      <DashboardSection title="SLA & Operational Goals" subtitle="Turnaround times and today's progress targets">
-        <Grid container spacing={2.5}>
-          <Grid size={{ xs: 12, md: 6 }}>
+    slaGoals: (
+      <DashboardSection title="SLA & Operational Goals" subtitle="Turnaround times and today's progress targets" sx={sectionSx} {...collapseProps('slaGoals')}>
+        <Grid container spacing={gridSpacing}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <SlaWidget sla={sla} loading={loading} />
           </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <OperationalGoals data={data} loading={loading} />
           </Grid>
         </Grid>
       </DashboardSection>
+    ),
 
-      {/* ── SECTION 5: MARKETPLACE OVERVIEW ─────────────────────────── */}
-      <DashboardSection title="Marketplace Overview" subtitle="Supply, demand and matching activity">
-        <Grid container spacing={2.5}>
-          <Grid size={{ xs: 12, md: 5 }}>
+    marketplace: (
+      <DashboardSection title="Marketplace Overview" subtitle="Supply, demand and matching activity" sx={sectionSx} {...collapseProps('marketplace')}>
+        <Grid container spacing={gridSpacing}>
+          <Grid size={{ xs: 12, sm: 5 }}>
             <SectionCard title="Marketplace Summary">
               {[
                 { label: 'Open Tuition Requests',        value: mkt?.openRequests },
@@ -387,7 +423,7 @@ function Dashboard() {
             </SectionCard>
           </Grid>
 
-          <Grid size={{ xs: 12, md: 7 }}>
+          <Grid size={{ xs: 12, sm: 7 }}>
             <SectionCard title="Most Requested Categories" subtitle="From open tuition requests">
               {(loading && !mkt) ? (
                 [1, 2, 3, 4, 5].map((i) => (
@@ -409,16 +445,18 @@ function Dashboard() {
           </Grid>
         </Grid>
       </DashboardSection>
+    ),
 
-      {/* ── SECTION 6: REVENUE PLACEHOLDERS ─────────────────────────── */}
-      <DashboardSection title="Revenue" subtitle="Payment gateway integration placeholder">
+    revenue: (
+      <DashboardSection title="Revenue" subtitle="Payment gateway integration placeholder" sx={sectionSx} {...collapseProps('revenue')}>
         <RevenuePlaceholder />
       </DashboardSection>
+    ),
 
-      {/* ── SECTION 7: PLATFORM STATUS ──────────────────────────────── */}
-      <DashboardSection title="Platform Status" subtitle="Configuration from Platform Control Center">
-        <Grid container spacing={2.5}>
-          <Grid size={{ xs: 12, md: 5 }}>
+    platformStatus: (
+      <DashboardSection title="Platform Status" subtitle="Configuration from Platform Control Center" sx={sectionSx} {...collapseProps('platformStatus')}>
+        <Grid container spacing={gridSpacing}>
+          <Grid size={{ xs: 12, sm: 6, md: 5 }}>
             <SectionCard title="App Status">
               {[
                 { label: 'App Enabled',          value: ps ? (ps.appEnabled ? 'Yes' : 'No') : '—',                    ok: ps?.appEnabled !== false },
@@ -440,7 +478,7 @@ function Dashboard() {
             </SectionCard>
           </Grid>
 
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <SectionCard title="Feature Flags">
               {ps?.featureFlags ? (
                 Object.entries(ps.featureFlags).map(([key, enabled]) => (
@@ -454,7 +492,7 @@ function Dashboard() {
             </SectionCard>
           </Grid>
 
-          <Grid size={{ xs: 12, md: 3 }}>
+          <Grid size={{ xs: 12, sm: 12, md: 3 }}>
             <SectionCard title="Marketplace Pricing">
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
                 Managed in Marketplace Pricing. Click below to review active tiers.
@@ -466,37 +504,49 @@ function Dashboard() {
           </Grid>
         </Grid>
       </DashboardSection>
+    ),
 
-      {/* ── SECTION 8: QUICK ACTIONS ────────────────────────────────── */}
-      <DashboardSection title="Quick Actions" subtitle="Jump directly to the most common admin tasks">
-        <QuickActionGrid actions={QUICK_ACTIONS} />
+    announcements: (
+      <DashboardSection title="Admin Announcements" subtitle="Platform notices, maintenance and release status" sx={sectionSx} {...collapseProps('announcements')}>
+        <AnnouncementsWidget platformStatus={ps} loading={loading} />
       </DashboardSection>
+    ),
 
-      {/* ── SECTION 9: RECENTLY VIEWED + EXECUTIVE NOTES ────────────── */}
-      <DashboardSection title="Workspace" subtitle="Recently visited entities and session notes">
-        <Grid container spacing={2.5}>
-          <Grid size={{ xs: 12, md: 6 }}>
+    quickActions: (
+      <DashboardSection title="Quick Actions" subtitle="Jump directly to the most common admin tasks" sx={sectionSx} {...collapseProps('quickActions')}>
+        <QuickActionGrid actions={combinedQuickActions} />
+      </DashboardSection>
+    ),
+
+    workspace: (
+      <DashboardSection title="Workspace" subtitle="Recently visited entities, admin activity and session notes" sx={sectionSx} {...collapseProps('workspace')}>
+        <Grid container spacing={gridSpacing}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <RecentlyViewedPanel maxVisible={10} />
           </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <ActivityWidget maxVisible={10} />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 12, md: 4 }}>
             <ExecutiveNotes />
           </Grid>
         </Grid>
       </DashboardSection>
+    ),
 
-      {/* ── SECTION 10: SYSTEM HEALTH ───────────────────────────────── */}
-      <DashboardSection title="System Health" subtitle="Runtime environment and session status" sx={{ mb: 0 }}>
-        <Grid container spacing={2.5}>
-          <Grid size={{ xs: 12, md: 6 }}>
+    systemHealth: (
+      <DashboardSection title="System Health" subtitle="Runtime environment and session status" sx={sectionSx} {...collapseProps('systemHealth')}>
+        <Grid container spacing={gridSpacing}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <SystemStatusCard lastUpdated={lastUpdated} />
           </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
+          <Grid size={{ xs: 12, sm: 6 }}>
             <SectionCard title="Build Info">
               {[
                 { label: 'Build Version',    value: import.meta.env.VITE_APP_VERSION ?? '0.0.0' },
                 { label: 'Environment',      value: import.meta.env.MODE ?? 'development' },
                 { label: 'Firebase Project', value: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? '—' },
-                { label: 'Auto Refresh',     value: 'Every 60 seconds' },
+                { label: 'Auto Refresh',     value: REFRESH_INTERVAL_OPTIONS.find((o) => o.value === preferences?.refreshInterval)?.label ?? 'Every 60 seconds' },
                 { label: 'Dashboard Reads',  value: '27 parallel Firestore reads' },
               ].map(({ label, value }) => (
                 <Stack key={label} direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', py: 0.875 }}>
@@ -508,6 +558,82 @@ function Dashboard() {
           </Grid>
         </Grid>
       </DashboardSection>
+    ),
+
+    systemEvents: (
+      <DashboardSection title="System Events" subtitle="Infrastructure connectivity checks, run once per dashboard load" sx={sectionSx} {...collapseProps('systemEvents')}>
+        <SystemEventsWidget />
+      </DashboardSection>
+    ),
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Executive Dashboard"
+        breadcrumbs={[{ label: 'Dashboard' }]}
+        action={
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+            {lastUpdatedStr && (
+              <Typography variant="caption" color="text.secondary">
+                {lastUpdatedStr}
+              </Typography>
+            )}
+            <Tooltip title="Refresh dashboard">
+              <span>
+                <IconButton
+                  size="small"
+                  onClick={refresh}
+                  disabled={loading || refreshing}
+                  color="primary"
+                >
+                  <RefreshIcon fontSize="small" sx={{ animation: refreshing ? 'spin 1s linear infinite' : 'none' }} />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <Tooltip title="Dashboard preferences">
+              <IconButton size="small" onClick={() => setPrefsOpen(true)}>
+                <SettingsOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </Stack>
+        }
+      />
+
+      <PreferencesDialog
+        open={prefsOpen}
+        onClose={() => setPrefsOpen(false)}
+        preferences={preferences}
+        onUpdate={updatePreferences}
+        onWidgetVisibleChange={setWidgetVisible}
+        onReset={resetPreferences}
+      />
+
+      {(loading || refreshing) && <LinearProgress sx={{ mb: 2, borderRadius: 1 }} />}
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }} action={<Button size="small" onClick={refresh}>Retry</Button>}>
+          Failed to load dashboard data. {error.message}
+        </Alert>
+      )}
+
+      {!loading && ps?.maintenanceMode && (
+        <Alert severity="warning" sx={{ mb: 3 }}>
+          Platform is currently in <strong>Maintenance Mode</strong>. The app is unavailable to users.
+        </Alert>
+      )}
+
+      {!loading && ps?.announcementEnabled && ps?.announcementTitle && (
+        <Alert severity="info" icon={<CampaignOutlinedIcon />} sx={{ mb: 3 }}>
+          Active announcement: <strong>{ps.announcementTitle}</strong>
+        </Alert>
+      )}
+
+      {resolvedWidgetOrder.map((key) => (
+        isWidgetVisible(key) && sectionsByKey[key] ? (
+          <Fragment key={key}>{sectionsByKey[key]}</Fragment>
+        ) : null
+      ))}
     </>
   );
 }

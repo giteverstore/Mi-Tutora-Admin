@@ -1,6 +1,8 @@
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
+import EmptyState from '../management/EmptyState';
 import dayjs from '../../utils/dayjs';
 
 /**
@@ -82,13 +84,9 @@ function TimelineEvent({ event, isLast }) {
   );
 }
 
-function Timeline({ events = [], emptyMessage = 'No activity recorded.' }) {
+function Timeline({ events = [], emptyMessage = 'No activity recorded.', emptyIcon = HistoryOutlinedIcon }) {
   if (events.length === 0) {
-    return (
-      <Typography variant="body2" color="text.secondary">
-        {emptyMessage}
-      </Typography>
-    );
+    return <EmptyState compact icon={emptyIcon} title={emptyMessage} />;
   }
 
   return (

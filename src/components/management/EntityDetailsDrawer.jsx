@@ -38,6 +38,7 @@ function EntityDetailsDrawer({
       onClose={onClose}
       slotProps={{
         paper: {
+          'aria-label': title ? `${title} details` : 'Entity details',
           sx: { width: { xs: '100%', sm: 480 }, display: 'flex', flexDirection: 'column' },
         },
       }}
@@ -59,12 +60,12 @@ function EntityDetailsDrawer({
         </Box>
         {detailUrl && (
           <Tooltip title="Open full page">
-            <IconButton component={RouterLink} to={detailUrl} size="small" onClick={onClose}>
+            <IconButton component={RouterLink} to={detailUrl} size="small" onClick={onClose} aria-label="Open full page">
               <OpenInNewOutlinedIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         )}
-        <IconButton onClick={onClose} size="small">
+        <IconButton onClick={onClose} size="small" aria-label="Close details">
           <CloseOutlinedIcon />
         </IconButton>
       </Stack>
@@ -74,13 +75,26 @@ function EntityDetailsDrawer({
         onChange={(_, value) => setActiveTab(value)}
         variant="scrollable"
         scrollButtons="auto"
+        aria-label={title ? `${title} detail sections` : 'Detail sections'}
         sx={{ px: 2, borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}
       >
-        {tabs.map((tab) => (
-          <Tab key={tab.label} label={tab.label} />
+        {tabs.map((tab, index) => (
+          <Tab
+            key={tab.label}
+            label={tab.label}
+            id={`entity-drawer-tab-${index}`}
+            aria-controls={`entity-drawer-tabpanel-${index}`}
+          />
         ))}
       </Tabs>
-      <Box sx={{ p: 3, overflowY: 'auto', flexGrow: 1 }}>{tabs[activeTab]?.content}</Box>
+      <Box
+        role="tabpanel"
+        id={`entity-drawer-tabpanel-${activeTab}`}
+        aria-labelledby={`entity-drawer-tab-${activeTab}`}
+        sx={{ p: 3, overflowY: 'auto', flexGrow: 1 }}
+      >
+        {tabs[activeTab]?.content}
+      </Box>
     </Drawer>
   );
 }

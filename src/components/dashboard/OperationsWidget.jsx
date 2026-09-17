@@ -1,24 +1,28 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
+import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Skeleton from '@mui/material/Skeleton';
 import Divider from '@mui/material/Divider';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import { useNavigate } from 'react-router-dom';
 import SectionCard from './SectionCard';
+import EmptyState from '../management/EmptyState';
 
 function OperationsWidget({
   title,
   items,
   renderItem,
   emptyText = 'All clear',
+  emptyIcon = CheckCircleOutlinedIcon,
   viewAllHref,
   loading,
   skeletonCount = 4,
+  indicator,
 }) {
   const navigate = useNavigate();
 
-  const action = viewAllHref ? (
+  const viewAllButton = viewAllHref ? (
     <Button
       size="small"
       endIcon={<ChevronRightIcon />}
@@ -27,6 +31,13 @@ function OperationsWidget({
     >
       View All
     </Button>
+  ) : null;
+
+  const action = (indicator || viewAllButton) ? (
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+      {indicator}
+      {viewAllButton}
+    </Stack>
   ) : null;
 
   return (
@@ -40,9 +51,7 @@ function OperationsWidget({
           </Box>
         ))
       ) : items.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 2.5, textAlign: 'center' }}>
-          {emptyText}
-        </Typography>
+        <EmptyState compact icon={emptyIcon} title={emptyText} />
       ) : (
         items.map((item, index) => (
           <Box key={item.id ?? index}>

@@ -17,9 +17,6 @@ import dayjs from '../../../utils/dayjs';
 
 function TutorProfileTab({ tutor }) {
   const location = [tutor.area, tutor.city].filter(Boolean).join(', ') || '—';
-  const totalRatingsLabel = tutor.totalRatings
-    ? `${tutor.rating.toFixed(1)} (${tutor.totalRatings} ratings)`
-    : 'No ratings yet';
 
   const stats = [
     { id: 'rating', label: 'Avg Rating', value: tutor.rating ? tutor.rating.toFixed(1) : '—', icon: StarRateOutlinedIcon, color: 'success' },

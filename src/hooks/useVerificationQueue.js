@@ -99,7 +99,8 @@ export default function useVerificationQueue() {
 
   // Confirmed write: Firestore is updated first, local state reflects result.
   const approveCase = useCallback(async (id) => {
-    await approveVerification(id);
+    const caseItem = cases.find((c) => c.id === id);
+    await approveVerification(id, caseItem?.tutorName);
     const now = new Date().toISOString();
     setCases((prev) =>
       prev.map((item) => {
@@ -117,7 +118,7 @@ export default function useVerificationQueue() {
         };
       }),
     );
-  }, []);
+  }, [cases]);
 
   const rejectCase = useCallback(async (id, reason) => {
     await rejectVerification(id, reason ?? '');

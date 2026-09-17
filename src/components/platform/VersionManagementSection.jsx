@@ -84,7 +84,7 @@ function VersionManagementSection({ config, onSave }) {
       title="Version Management"
       description="Control force-upgrade enforcement and version display in the mobile app."
       footer={
-        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', width: '100%' }}>
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', width: '100%', flexWrap: 'wrap', rowGap: 1 }}>
           <Button
             variant="contained"
             size="small"

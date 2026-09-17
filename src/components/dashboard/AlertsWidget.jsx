@@ -9,6 +9,8 @@ import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import SectionCard from './SectionCard';
+import LiveIndicator from './LiveIndicator';
+import LoadingSkeleton from '../management/LoadingSkeleton';
 
 // Configurable thresholds — future: pull from global_config/app
 const THRESHOLDS = {
@@ -21,7 +23,10 @@ const SEVERITY_META = {
   info:     { icon: InfoOutlinedIcon, color: 'info', label: 'Info' },
 };
 
-export function computeAlerts(data) {
+// liveReports: optional real-time open-reports sample (see useLiveOpenReports).
+// Falls back to the periodic dashboard snapshot until the live data arrives —
+// every other alert here is intentionally still driven by the periodic snapshot.
+export function computeAlerts(data, liveReports) {
   if (!data) return [];
   const { metrics: m, platformStatus: ps, operationsHealth: ops } = data;
   const alerts = [];
@@ -44,7 +49,7 @@ export function computeAlerts(data) {
     });
   }
 
-  const criticalHighReports = (ops?.openReportsList ?? []).filter(
+  const criticalHighReports = (liveReports ?? ops?.openReportsList ?? []).filter(
     (r) => r.priority === 'critical' || r.priority === 'high',
   );
   if (criticalHighReports.length > 0) {
@@ -130,13 +135,13 @@ function AlertRow({ alert }) {
   );
 }
 
-function AlertsWidget({ data, loading }) {
-  const alerts = computeAlerts(data);
+function AlertsWidget({ data, loading, liveReports }) {
+  const alerts = computeAlerts(data, liveReports);
 
   if (loading && !data) {
     return (
       <SectionCard title="Executive Alerts">
-        <Typography variant="body2" color="text.secondary">Loading alerts…</Typography>
+        <LoadingSkeleton rows={3} columns={2} />
       </SectionCard>
     );
   }
@@ -146,22 +151,25 @@ function AlertsWidget({ data, loading }) {
       title="Executive Alerts"
       subtitle={alerts.length === 0 ? 'All systems normal' : `${alerts.length} item${alerts.length > 1 ? 's' : ''} require attention`}
       action={
-        alerts.length > 0 && (
-          <Box
-            sx={(theme) => ({
-              px: 1,
-              py: 0.25,
-              borderRadius: 99,
-              bgcolor: alpha(theme.palette.error.main, 0.1),
-            })}
-          >
-            <Typography variant="caption" fontWeight={700} color="error.main">
-              {alerts.filter((a) => a.severity === 'critical').length > 0
-                ? `${alerts.filter((a) => a.severity === 'critical').length} critical`
-                : `${alerts.length} warning${alerts.length > 1 ? 's' : ''}`}
-            </Typography>
-          </Box>
-        )
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+          <LiveIndicator />
+          {alerts.length > 0 && (
+            <Box
+              sx={(theme) => ({
+                px: 1,
+                py: 0.25,
+                borderRadius: 99,
+                bgcolor: alpha(theme.palette.error.main, 0.1),
+              })}
+            >
+              <Typography variant="caption" fontWeight={700} color="error.main">
+                {alerts.filter((a) => a.severity === 'critical').length > 0
+                  ? `${alerts.filter((a) => a.severity === 'critical').length} critical`
+                  : `${alerts.length} warning${alerts.length > 1 ? 's' : ''}`}
+              </Typography>
+            </Box>
+          )}
+        </Stack>
       }
     >
       {alerts.length === 0 ? (

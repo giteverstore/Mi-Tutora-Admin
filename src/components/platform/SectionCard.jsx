@@ -22,7 +22,7 @@ function SectionCard({ title, description, children, footer }) {
       {footer && (
         <>
           <Divider />
-          <CardActions sx={{ px: 2, py: 1.5 }}>{footer}</CardActions>
+          <CardActions sx={{ px: 2, py: 1.5, flexWrap: 'wrap', rowGap: 1 }}>{footer}</CardActions>
         </>
       )}
     </Card>

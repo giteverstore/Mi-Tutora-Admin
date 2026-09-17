@@ -1,47 +1,56 @@
-import Grid from '@mui/material/Grid';
-import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined';
-import FamilyRestroomOutlinedIcon from '@mui/icons-material/FamilyRestroomOutlined';
-import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
-import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
-import LoopOutlinedIcon from '@mui/icons-material/LoopOutlined';
-import DashboardStatCard from '../../dashboard/DashboardStatCard';
-import ChartCard from '../../dashboard/ChartCard';
-import RegistrationsChart from '../RegistrationsChart';
-import { formatNumber } from '../../../utils/format';
+import Box from '@mui/material/Box';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
+import SectionCard from '../../dashboard/SectionCard';
+import TrendLineChart from '../TrendLineChart';
+import { chartColors } from '../../../theme/chartColors';
 
-function GrowthSection({ data }) {
-  const { cards, dailyRegistrations, monthlyRegistrations } = data;
+const ROWS = [
+  { key: 'newTutors', label: 'New Tutors' },
+  { key: 'newStudents', label: 'New Students' },
+  { key: 'newRequests', label: 'New Requests' },
+];
 
-  const summaryCards = [
-    { id: 'newTutors', label: 'New Tutors', value: formatNumber(cards.newTutors), icon: PersonAddAltOutlinedIcon, color: 'primary' },
-    { id: 'newFamilies', label: 'New Families', value: formatNumber(cards.newFamilies), icon: FamilyRestroomOutlinedIcon, color: 'info' },
-    { id: 'newStudents', label: 'New Students', value: formatNumber(cards.newStudents), icon: GroupsOutlinedIcon, color: 'secondary' },
-    { id: 'growthRate', label: 'Growth Rate', value: `${cards.growthRate}%`, icon: TrendingUpOutlinedIcon, color: 'success' },
-    { id: 'retention', label: 'Retention', value: `${cards.retention}%`, icon: LoopOutlinedIcon, color: 'warning' },
-  ];
-
+function GrowthSection({ growth, studentTrend }) {
   return (
-    <>
-      <Grid container spacing={3} sx={{ mb: 3 }}>
-        {summaryCards.map((card) => (
-          <Grid key={card.id} size={{ xs: 12, sm: 6, md: 4 }}>
-            <DashboardStatCard icon={card.icon} label={card.label} value={card.value} color={card.color} />
-          </Grid>
-        ))}
-      </Grid>
-      <Grid container spacing={3}>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <ChartCard title="Daily Registrations" subtitle="Last 30 days">
-            <RegistrationsChart data={dailyRegistrations} xKey="day" />
-          </ChartCard>
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <ChartCard title="Monthly Registrations" subtitle="Last 12 months">
-            <RegistrationsChart data={monthlyRegistrations} xKey="month" />
-          </ChartCard>
-        </Grid>
-      </Grid>
-    </>
+    <SectionCard title="Growth" subtitle="New registrations and requests by period" sx={{ mb: 3 }}>
+      <TableContainer>
+        <Table size="small">
+          <TableHead>
+            <TableRow>
+              <TableCell>Metric</TableCell>
+              <TableCell align="right">Today</TableCell>
+              <TableCell align="right">This Week</TableCell>
+              <TableCell align="right">This Month</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {ROWS.map((row) => (
+              <TableRow key={row.key}>
+                <TableCell>{row.label}</TableCell>
+                <TableCell align="right">{growth.today[row.key]}</TableCell>
+                <TableCell align="right">{growth.thisWeek[row.key]}</TableCell>
+                <TableCell align="right">{growth.thisMonth[row.key]}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5, mb: 2 }}>
+        New Families isn't shown — the schema has no creation-timestamp field on family (parent) records.
+      </Typography>
+      <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>
+        New Students — Last 30 Days
+      </Typography>
+      <Box sx={{ height: 220 }}>
+        <TrendLineChart data={studentTrend} xKey="day" yKey="value" color={chartColors.students} />
+      </Box>
+    </SectionCard>
   );
 }
 

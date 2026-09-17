@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import Grid from '@mui/material/Grid';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
@@ -48,4 +49,7 @@ function QuickActionGrid({ actions }) {
   );
 }
 
-export default QuickActionGrid;
+// Paired with the memoized combinedQuickActions array in Dashboard.jsx so
+// this grid doesn't re-render on every unrelated dashboard update (e.g. live
+// verification/report listener ticks).
+export default memo(QuickActionGrid);

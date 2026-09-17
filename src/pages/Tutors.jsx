@@ -35,6 +35,7 @@ import TutorReportsTab from '../components/tutors/details/TutorReportsTab';
 import TutorRatingsTab from '../components/tutors/details/TutorRatingsTab';
 import TutorApplicationsTab from '../components/tutors/details/TutorApplicationsTab';
 import useTutors from '../hooks/useTutors';
+import { useTablePagination } from '../hooks/useTablePagination';
 
 const TUTOR_FILTERS = getTutorFilters();
 
@@ -64,6 +65,8 @@ function Tutors() {
     () => tutors.find((t) => t.id === selectedTutorId) ?? null,
     [tutors, selectedTutorId],
   );
+
+  const { pageRows, paginationConfig } = useTablePagination(filteredTutors);
 
   const summaryCards = [
     { id: 'total', label: 'Total Tutors', value: summary.total, icon: Groups2OutlinedIcon, color: 'primary' },
@@ -167,7 +170,8 @@ function Tutors() {
 
       <EntityTable
         columns={tutorTableColumns}
-        rows={filteredTutors}
+        rows={pageRows}
+        paginationConfig={paginationConfig}
         loading={loading}
         onRowClick={handleView}
         renderRowActions={(tutor) => (
@@ -180,11 +184,15 @@ function Tutors() {
             onResetVerification={(t) => resetVerification(t.id)}
           />
         )}
-        emptyState={{
-          icon: SearchOffOutlinedIcon,
-          title: 'No tutors match your search',
-          description: 'Try adjusting your search term or filters.',
-        }}
+        emptyState={
+          tutors.length === 0
+            ? { title: 'No tutors yet', description: 'Tutors who register on the platform will appear here.' }
+            : {
+                icon: SearchOffOutlinedIcon,
+                title: 'No tutors match your search',
+                description: 'Try adjusting your search term or filters.',
+              }
+        }
       />
 
       <EntityDetailsDrawer

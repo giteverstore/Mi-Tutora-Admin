@@ -1,43 +1,31 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { getDashboardData } from '../services/dashboardService';
 
-const REFRESH_INTERVAL_MS = 60_000;
+const DEFAULT_REFRESH_INTERVAL_MS = 60_000;
 
-export function useDashboard() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [lastUpdated, setLastUpdated] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
+// refreshIntervalMs: pass 0 to disable auto-refresh (manual refresh only)
+export function useDashboard(refreshIntervalMs = DEFAULT_REFRESH_INTERVAL_MS) {
+  const query = useQuery({
+    queryKey: ['dashboard-summary'],
+    queryFn: getDashboardData,
+    refetchInterval: refreshIntervalMs || false,
+  });
 
-  const load = useCallback(async (isManual = false) => {
-    if (isManual) setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-    try {
-      const result = await getDashboardData();
-      setData(result);
-      setLastUpdated(new Date().toISOString());
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load(false);
-  }, [load]);
-
-  // Auto-refresh every 60 seconds (only after initial load succeeds)
-  useEffect(() => {
-    if (!lastUpdated) return;
-    const id = setInterval(() => load(true), REFRESH_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [lastUpdated, load]);
-
-  const refresh = useCallback(() => load(true), [load]);
-
-  return { data, loading, error, lastUpdated, refreshing, refresh };
+  return {
+    data: query.data ?? null,
+    // isLoading (v5): true only for the very first fetch, before any data
+    // exists — matches the old "loading" meaning exactly, and unlike the old
+    // implementation it's already false on remount if the summary is still
+    // cached (e.g. navigating away and back within staleTime).
+    loading: query.isLoading,
+    error: query.error,
+    lastUpdated: query.dataUpdatedAt ? new Date(query.dataUpdatedAt).toISOString() : null,
+    // A background refetch (interval tick or manual) while data is already
+    // on screen — distinct from the initial load above.
+    refreshing: query.isFetching && !query.isLoading,
+    // Wrapped (not passed directly) so it stays a safe zero-arg callable even
+    // when used directly as an onClick handler, which would otherwise forward
+    // the click SyntheticEvent as refetch's RefetchOptions argument.
+    refresh: () => query.refetch(),
+  };
 }

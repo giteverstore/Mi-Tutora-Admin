@@ -17,22 +17,27 @@ import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import KeyboardOutlinedIcon from '@mui/icons-material/KeyboardOutlined';
 import { getSearchProviders } from '../../search/index';
 import { navItems } from '../../routes/navConfig';
+import { useAuth } from '../../context/AuthContext';
+import { canAccessRoute } from '../../services/routePermissionService';
 
 const DEBOUNCE_MS = 280;
 
 /**
  * Global search + command palette dialog.
  *
- * When empty: shows quick-navigation links for all modules.
+ * When empty: shows quick-navigation links for all modules the current role
+ * can access (same central route permission config as NavigationDrawer).
  * When populated: runs all registered search providers in parallel.
  * Ctrl+K: opened by TopAppBar's global keydown listener.
  */
 function GlobalSearch({ open, onClose }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [term, setTerm] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const debounceRef = useRef(null);
+  const visibleNavItems = navItems.filter((item) => canAccessRoute(user?.role, item.routeKey));
 
   const runSearch = useCallback(async (query) => {
     if (!query.trim()) {
@@ -85,7 +90,7 @@ function GlobalSearch({ open, onClose }) {
       onClose={onClose}
       maxWidth="sm"
       fullWidth
-      slotProps={{ paper: { sx: { overflow: 'hidden' } } }}
+      slotProps={{ paper: { 'aria-label': 'Command palette', sx: { overflow: 'hidden' } } }}
     >
       {/* Search input */}
       <Box sx={{ px: 2, pt: 2, pb: 1 }}>
@@ -97,6 +102,7 @@ function GlobalSearch({ open, onClose }) {
           placeholder="Search tutors, reports, families… or navigate"
           variant="outlined"
           size="small"
+          aria-label="Search tutors, reports, families, or navigate"
           slotProps={{
             input: {
               startAdornment: (
@@ -133,7 +139,7 @@ function GlobalSearch({ open, onClose }) {
             </Stack>
           </Box>
           <List dense disablePadding>
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               return (
                 <ListItemButton

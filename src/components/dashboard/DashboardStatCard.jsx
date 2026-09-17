@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
@@ -61,10 +62,10 @@ function DashboardStatCard({ icon: Icon, label, value, change, trend, color = 'p
             </Stack>
           )}
         </Stack>
-        <Typography variant="h4" fontWeight={700}>
+        <Typography variant="h4" fontWeight={700} sx={{ wordBreak: 'break-word' }}>
           {value}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, wordBreak: 'break-word' }}>
           {label}
         </Typography>
       </CardContent>
@@ -72,4 +73,6 @@ function DashboardStatCard({ icon: Icon, label, value, change, trend, color = 'p
   );
 }
 
-export default DashboardStatCard;
+// Rendered in a loop on every summary-card row (Tutors/Families/Reports/
+// Verification/Pricing) — memoized since its props are plain primitives.
+export default memo(DashboardStatCard);

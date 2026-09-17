@@ -31,16 +31,16 @@ export function useFamilyDetail(parentId) {
 
   const suspend = useCallback(
     async (reason) => {
-      await suspendFamily(parentId, reason);
+      await suspendFamily(parentId, reason, family?.name);
       await load();
     },
-    [parentId, load],
+    [parentId, family, load],
   );
 
   const reactivate = useCallback(async () => {
-    await reactivateFamily(parentId);
+    await reactivateFamily(parentId, family?.name);
     await load();
-  }, [parentId, load]);
+  }, [parentId, family, load]);
 
   const terminate = useCallback(async () => {
     await terminateFamily(parentId);

@@ -71,7 +71,7 @@ function AnnouncementSection({ config, onSave }) {
       title="Announcement System"
       description="Display a platform-wide announcement banner to all mobile app users."
       footer={
-        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', width: '100%' }}>
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', width: '100%', flexWrap: 'wrap', rowGap: 1 }}>
           <Button
             variant="contained"
             size="small"

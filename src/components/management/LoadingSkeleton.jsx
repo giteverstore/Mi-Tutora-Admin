@@ -4,7 +4,7 @@ import Skeleton from '@mui/material/Skeleton';
 
 function LoadingSkeleton({ rows = 5, columns = 6 }) {
   return (
-    <Stack spacing={1.5} sx={{ p: 2 }}>
+    <Stack spacing={1.5} sx={{ p: 2 }} role="status" aria-live="polite" aria-label="Loading content">
       {Array.from({ length: rows }).map((_, rowIndex) => (
         <Stack key={rowIndex} direction="row" spacing={2} sx={{ alignItems: 'center' }}>
           <Skeleton variant="circular" width={32} height={32} />

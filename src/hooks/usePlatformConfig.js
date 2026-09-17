@@ -26,7 +26,7 @@ export default function usePlatformConfig() {
   // sectionKey: one of 'platformStatus' | 'versionConfig' | 'announcement' | 'operationalConfig' | 'featureFlags'
   // fields: flat object matching the section's field names (same as Firestore document fields)
   const saveSection = useCallback(async (sectionKey, fields) => {
-    await updateSection(fields);
+    await updateSection(fields, sectionKey);
     setConfig((prev) => ({
       ...prev,
       [sectionKey]: { ...prev[sectionKey], ...fields },

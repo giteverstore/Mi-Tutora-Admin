@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
@@ -42,10 +43,10 @@ function MetricCard({ icon: Icon, label, value, color = 'primary', href, loading
         </>
       ) : (
         <>
-          <Typography variant="h4" fontWeight={700} sx={{ lineHeight: 1.2 }}>
+          <Typography variant="h4" fontWeight={700} sx={{ lineHeight: 1.2, wordBreak: 'break-word' }}>
             {value ?? '—'}
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, wordBreak: 'break-word' }}>
             {label}
           </Typography>
         </>
@@ -70,4 +71,7 @@ function MetricCard({ icon: Icon, label, value, color = 'primary', href, loading
   );
 }
 
-export default MetricCard;
+// Rendered up to a dozen times per Dashboard row and re-created on every
+// dashboard render (including unrelated live-listener ticks) — memoized since
+// its props are plain primitives that rarely change between those renders.
+export default memo(MetricCard);

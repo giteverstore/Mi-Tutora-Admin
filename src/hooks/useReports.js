@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getReports,
   getReportHistory,
@@ -21,31 +22,24 @@ const INITIAL_FILTERS = {
 
 const SUBMISSION_WINDOW_DAYS = { today: 1, last7: 7, last30: 30 };
 
+const REPORTS_KEY = ['reports'];
+// Stable fallback reference — `data ?? []` would create a new array (and
+// invalidate every memo/callback that depends on it) on each render before
+// the query resolves.
+const EMPTY_REPORTS = [];
+
 function mergeTimeline(baseTimeline, historyEvents) {
   const submitted = baseTimeline.filter((ev) => ev.stage === 'submitted');
   return [...submitted, ...historyEvents];
 }
 
 export default function useReports() {
-  const [reports, setReports] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState(INITIAL_FILTERS);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    getReports()
-      .then((data) => {
-        if (!cancelled) { setReports(data); setLoading(false); }
-      })
-      .catch((err) => {
-        if (!cancelled) { setError(err); setLoading(false); }
-      });
-    return () => { cancelled = true; };
-  }, []);
+  const { data, isPending, error } = useQuery({ queryKey: REPORTS_KEY, queryFn: getReports });
+  const reports = data ?? EMPTY_REPORTS;
 
   const setFilter = useCallback((key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
@@ -82,131 +76,137 @@ export default function useReports() {
     highPriority: reports.filter((item) => item.priority === 'high' || item.priority === 'critical').length,
   }), [reports]);
 
-  // Lazy history loading — called when the detail drawer opens
-  const markViewed = useCallback((id) => {
-    getReportHistory(id)
-      .then((historyEvents) => {
-        setReports((prev) =>
-          prev.map((item) => {
-            if (item.id !== id) return item;
-            return { ...item, timeline: mergeTimeline(item.timeline, historyEvents) };
-          }),
-        );
-      })
-      .catch((err) => console.error('[useReports] getHistory failed:', err));
-  }, []);
+  const patchReport = useCallback(
+    (id, updater) => {
+      queryClient.setQueryData(REPORTS_KEY, (prev) =>
+        prev?.map((item) => (item.id === id ? updater(item) : item)),
+      );
+    },
+    [queryClient],
+  );
 
-  const assignToMe = useCallback(async (id) => {
-    const uid = await serviceAssignToMe(id);
-    const now = new Date().toISOString();
-    setReports((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        return {
-          ...item,
-          status: 'under_review',
-          assignedTo: uid,
-          assignedAt: now,
-          updatedAt: now,
-          timeline: [...item.timeline, { id: `${id}-assign-${now}`, stage: 'under_review', label: 'Assigned to Admin', date: now, reason: null }],
-        };
-      }),
-    );
-  }, []);
+  // Lazy history loading — called when the detail drawer opens. Not a
+  // mutation (no write, just a deferred read merged into the cached item).
+  const markViewed = useCallback(
+    (id) => {
+      getReportHistory(id)
+        .then((historyEvents) => {
+          patchReport(id, (item) => ({ ...item, timeline: mergeTimeline(item.timeline, historyEvents) }));
+        })
+        .catch((err) => console.error('[useReports] getHistory failed:', err));
+    },
+    [patchReport],
+  );
 
-  const markInProgress = useCallback(async (id) => {
-    await serviceMarkInProgress(id);
-    const now = new Date().toISOString();
-    setReports((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        return {
-          ...item,
-          status: 'under_review',
-          updatedAt: now,
-          timeline: [...item.timeline, { id: `${id}-inprogress-${now}`, stage: 'under_review', label: 'Marked In Progress', date: now, reason: null }],
-        };
-      }),
-    );
-  }, []);
+  const assignToMeMutation = useMutation({
+    mutationFn: ({ id }) => serviceAssignToMe(id),
+    onSuccess: (uid, { id }) => {
+      const now = new Date().toISOString();
+      patchReport(id, (item) => ({
+        ...item,
+        status: 'under_review',
+        assignedTo: uid,
+        assignedAt: now,
+        updatedAt: now,
+        timeline: [...item.timeline, { id: `${id}-assign-${now}`, stage: 'under_review', label: 'Assigned to Admin', date: now, reason: null }],
+      }));
+    },
+  });
 
-  const resolveCase = useCallback(async (id, resolutionNotes) => {
-    await serviceResolveReport(id, resolutionNotes);
-    const now = new Date().toISOString();
-    setReports((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        return {
-          ...item,
-          status: 'resolved',
-          adminNotes: resolutionNotes,
-          resolvedAt: now,
-          updatedAt: now,
-          timeline: [
-            ...item.timeline,
-            { id: `${id}-resolved-${now}`, stage: 'resolved', label: 'Resolved', date: now, reason: resolutionNotes },
-          ],
-        };
-      }),
-    );
-  }, []);
+  const markInProgressMutation = useMutation({
+    mutationFn: ({ id }) => serviceMarkInProgress(id),
+    onSuccess: (_result, { id }) => {
+      const now = new Date().toISOString();
+      patchReport(id, (item) => ({
+        ...item,
+        status: 'under_review',
+        updatedAt: now,
+        timeline: [...item.timeline, { id: `${id}-inprogress-${now}`, stage: 'under_review', label: 'Marked In Progress', date: now, reason: null }],
+      }));
+    },
+  });
 
-  const rejectCase = useCallback(async (id, reason) => {
-    await serviceRejectReport(id, reason);
-    const now = new Date().toISOString();
-    setReports((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        return {
-          ...item,
-          status: 'rejected',
-          adminNotes: reason,
-          updatedAt: now,
-          timeline: [
-            ...item.timeline,
-            { id: `${id}-rejected-${now}`, stage: 'rejected', label: 'Rejected', date: now, reason },
-          ],
-        };
-      }),
-    );
-  }, []);
+  const resolveCaseMutation = useMutation({
+    mutationFn: ({ id, resolutionNotes, trackingId }) => serviceResolveReport(id, resolutionNotes, trackingId),
+    onSuccess: (_result, { id, resolutionNotes }) => {
+      const now = new Date().toISOString();
+      patchReport(id, (item) => ({
+        ...item,
+        status: 'resolved',
+        adminNotes: resolutionNotes,
+        resolvedAt: now,
+        updatedAt: now,
+        timeline: [
+          ...item.timeline,
+          { id: `${id}-resolved-${now}`, stage: 'resolved', label: 'Resolved', date: now, reason: resolutionNotes },
+        ],
+      }));
+    },
+  });
 
-  const escalateCase = useCallback(async (id, reason) => {
-    await serviceEscalateReport(id, reason);
-    const now = new Date().toISOString();
-    setReports((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        return {
-          ...item,
-          status: 'escalated',
-          updatedAt: now,
-          timeline: [
-            ...item.timeline,
-            { id: `${id}-escalated-${now}`, stage: 'escalated', label: 'Escalated', date: now, reason },
-          ],
-        };
-      }),
-    );
-  }, []);
+  const rejectCaseMutation = useMutation({
+    mutationFn: ({ id, reason }) => serviceRejectReport(id, reason),
+    onSuccess: (_result, { id, reason }) => {
+      const now = new Date().toISOString();
+      patchReport(id, (item) => ({
+        ...item,
+        status: 'rejected',
+        adminNotes: reason,
+        updatedAt: now,
+        timeline: [
+          ...item.timeline,
+          { id: `${id}-rejected-${now}`, stage: 'rejected', label: 'Rejected', date: now, reason },
+        ],
+      }));
+    },
+  });
 
-  const addNote = useCallback((id, text) => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    setReports((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              notes: [
-                { id: `${id}-note-${Date.now()}`, author: 'You (Admin)', date: new Date().toISOString(), text: trimmed },
-                ...item.notes,
-              ],
-            }
-          : item,
-      ),
-    );
-  }, []);
+  const escalateCaseMutation = useMutation({
+    mutationFn: ({ id, reason }) => serviceEscalateReport(id, reason),
+    onSuccess: (_result, { id, reason }) => {
+      const now = new Date().toISOString();
+      patchReport(id, (item) => ({
+        ...item,
+        status: 'escalated',
+        updatedAt: now,
+        timeline: [
+          ...item.timeline,
+          { id: `${id}-escalated-${now}`, stage: 'escalated', label: 'Escalated', date: now, reason },
+        ],
+      }));
+    },
+  });
+
+  const assignToMe = useCallback((id) => assignToMeMutation.mutateAsync({ id }), [assignToMeMutation]);
+  const markInProgress = useCallback((id) => markInProgressMutation.mutateAsync({ id }), [markInProgressMutation]);
+
+  const resolveCase = useCallback(
+    (id, resolutionNotes) => {
+      const reportItem = reports.find((r) => r.id === id);
+      return resolveCaseMutation.mutateAsync({ id, resolutionNotes, trackingId: reportItem?.trackingId });
+    },
+    [reports, resolveCaseMutation],
+  );
+
+  const rejectCase = useCallback((id, reason) => rejectCaseMutation.mutateAsync({ id, reason }), [rejectCaseMutation]);
+  const escalateCase = useCallback((id, reason) => escalateCaseMutation.mutateAsync({ id, reason }), [escalateCaseMutation]);
+
+  // Client-only — no service call, no persistence (matches prior behavior:
+  // this was never written to Firestore before this migration either).
+  const addNote = useCallback(
+    (id, text) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      patchReport(id, (item) => ({
+        ...item,
+        notes: [
+          { id: `${id}-note-${Date.now()}`, author: 'You (Admin)', date: new Date().toISOString(), text: trimmed },
+          ...item.notes,
+        ],
+      }));
+    },
+    [patchReport],
+  );
 
   const getEvidenceUrl = useCallback((storagePath) => serviceGetEvidenceUrl(storagePath), []);
 
@@ -214,7 +214,7 @@ export default function useReports() {
     reports,
     filteredReports,
     summary,
-    loading,
+    loading: isPending,
     error,
     searchTerm,
     setSearchTerm,

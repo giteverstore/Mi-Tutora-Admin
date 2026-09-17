@@ -37,11 +37,15 @@ function PageHeader({ title, breadcrumbs = [], action }) {
           );
         })}
       </Breadcrumbs>
-      <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-        <Typography variant="h4" component="h1">
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={{ xs: 1.5, sm: 2 }}
+        sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between' }}
+      >
+        <Typography variant="h4" component="h1" sx={{ wordBreak: 'break-word' }}>
           {title}
         </Typography>
-        {action}
+        {action && <Box sx={{ flexShrink: 0 }}>{action}</Box>}
       </Stack>
     </Box>
   );

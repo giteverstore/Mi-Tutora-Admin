@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import CircularProgress from '@mui/material/CircularProgress';
+import Stack from '@mui/material/Stack';
+import Skeleton from '@mui/material/Skeleton';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 
@@ -25,8 +26,19 @@ function EntityPageLayout({ header, tabs = [], loading = false, error = null, in
 
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', pt: 8 }}>
-        <CircularProgress />
+      <Box role="status" aria-live="polite" aria-label="Loading entity details">
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mb: 3 }}>
+          <Skeleton variant="circular" width={64} height={64} />
+          <Box sx={{ flex: 1 }}>
+            <Skeleton variant="text" width="35%" height={32} />
+            <Skeleton variant="text" width="20%" height={20} />
+          </Box>
+        </Stack>
+        <Skeleton variant="rectangular" height={40} sx={{ mb: 3, borderRadius: 1 }} />
+        <Stack spacing={1.5}>
+          <Skeleton variant="rectangular" height={100} sx={{ borderRadius: 1 }} />
+          <Skeleton variant="rectangular" height={180} sx={{ borderRadius: 1 }} />
+        </Stack>
       </Box>
     );
   }
@@ -49,13 +61,25 @@ function EntityPageLayout({ header, tabs = [], loading = false, error = null, in
           onChange={(_, value) => setActiveTab(value)}
           variant="scrollable"
           scrollButtons="auto"
+          aria-label="Entity detail sections"
           sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}
         >
-          {tabs.map((tab) => (
-            <Tab key={tab.label} label={tab.label} />
+          {tabs.map((tab, index) => (
+            <Tab
+              key={tab.label}
+              label={tab.label}
+              id={`entity-page-tab-${index}`}
+              aria-controls={`entity-page-tabpanel-${index}`}
+            />
           ))}
         </Tabs>
-        {tabs[activeTab]?.content}
+        <Box
+          role="tabpanel"
+          id={`entity-page-tabpanel-${activeTab}`}
+          aria-labelledby={`entity-page-tab-${activeTab}`}
+        >
+          {tabs[activeTab]?.content}
+        </Box>
       </Box>
     </Box>
   );

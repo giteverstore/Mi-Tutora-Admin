@@ -69,12 +69,13 @@ export default function useMarketplacePricing() {
 
   const updatePrice = useCallback(
     (id, newPrice) => {
+      const rule = rules.find((r) => r.id === id);
       applyLocalUpdate(id, { currentPrice: newPrice, updatedAt: new Date().toISOString() });
-      serviceUpdatePrice(id, newPrice).catch((err) =>
+      serviceUpdatePrice(id, newPrice, rule?.displayName).catch((err) =>
         console.error('[pricingService] updatePrice failed:', err),
       );
     },
-    [applyLocalUpdate],
+    [rules, applyLocalUpdate],
   );
 
   const enableRule = useCallback(

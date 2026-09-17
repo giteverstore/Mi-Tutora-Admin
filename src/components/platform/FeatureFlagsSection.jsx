@@ -85,7 +85,7 @@ function FeatureFlagsSection({ config, onSave }) {
       title="Feature Flags"
       description="Enable or disable platform features without a code deployment."
       footer={
-        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', width: '100%' }}>
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', width: '100%', flexWrap: 'wrap', rowGap: 1 }}>
           <Button
             variant="contained"
             size="small"

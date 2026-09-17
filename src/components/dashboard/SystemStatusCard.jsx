@@ -9,7 +9,7 @@ import { auth } from '../../firebase/config';
 import dayjs from '../../utils/dayjs';
 import SectionCard from './SectionCard';
 
-function StatusRow({ label, ok, detail, pending }) {
+function StatusRow({ label, detail, pending }) {
   let icon = <CheckCircleOutlineIcon sx={{ fontSize: 17, color: 'success.main' }} />;
   if (pending) icon = <HourglassEmptyOutlinedIcon sx={{ fontSize: 17, color: 'text.disabled' }} />;
 
@@ -40,15 +40,14 @@ function SystemStatusCard({ lastUpdated }) {
 
   return (
     <SectionCard title="System Health">
-      <StatusRow label="Firestore" ok detail="Connected — reads active" />
+      <StatusRow label="Firestore" detail="Connected — reads active" />
       <Divider />
       <StatusRow
         label="Admin Session"
-        ok
         detail={adminUser?.email ?? '—'}
       />
       <Divider />
-      <StatusRow label="Last Dashboard Refresh" ok detail={lastUpdatedStr} />
+      <StatusRow label="Last Dashboard Refresh" detail={lastUpdatedStr} />
       <Divider />
 
       <Box sx={{ mt: 1.5 }}>

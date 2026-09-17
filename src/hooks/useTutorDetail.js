@@ -32,16 +32,16 @@ export function useTutorDetail(tutorId) {
 
   const suspend = useCallback(
     async (reason) => {
-      await suspendTutor(tutorId, reason);
+      await suspendTutor(tutorId, reason, tutor?.name);
       await load();
     },
-    [tutorId, load],
+    [tutorId, tutor, load],
   );
 
   const reactivate = useCallback(async () => {
-    await reactivateTutor(tutorId);
+    await reactivateTutor(tutorId, tutor?.name);
     await load();
-  }, [tutorId, load]);
+  }, [tutorId, tutor, load]);
 
   const terminate = useCallback(async () => {
     await terminateTutor(tutorId);

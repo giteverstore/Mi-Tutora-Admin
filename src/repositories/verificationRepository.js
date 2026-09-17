@@ -2,12 +2,13 @@ import {
   collection,
   doc,
   getDocs,
-  updateDoc,
   writeBatch,
   serverTimestamp,
   query,
   where,
   orderBy,
+  limit,
+  onSnapshot,
 } from 'firebase/firestore';
 import { ref, getDownloadURL } from 'firebase/storage';
 import { db, auth, storage } from '../firebase/config';
@@ -216,6 +217,18 @@ export const VerificationRepository = {
     );
     const snap = await getDocs(q);
     return snap.docs.map(historyFromFirestore);
+  },
+
+  // Live counterpart of the dashboard's pending-verification sample — same
+  // filter/limit as before, pushed via onSnapshot instead of fetched once.
+  // Reuses fromFirestore so the shape matches the full verification queue.
+  subscribeToPendingQueue(onData, { limitCount = 6, onError } = {}) {
+    const q = query(
+      collection(db, TUTORS),
+      where('verificationStatus', '==', 'PENDING'),
+      limit(limitCount),
+    );
+    return onSnapshot(q, (snap) => onData(snap.docs.map(fromFirestore)), onError);
   },
 
   async approveVerification(tutorId, adminNotes) {

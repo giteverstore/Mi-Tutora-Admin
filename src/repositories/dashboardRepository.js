@@ -288,10 +288,15 @@ export const DashboardRepository = {
       platformStatus: {
         appEnabled: appCfg.appEnabled ?? true,
         maintenanceMode: appCfg.maintenanceMode ?? false,
+        maintenanceTitle: appCfg.maintenanceTitle ?? '',
+        maintenanceMessage: appCfg.maintenanceMessage ?? '',
         minSupportedVersionCode: appCfg.minSupportedVersionCode ?? 0,
+        recommendedVersionCode: appCfg.recommendedVersionCode ?? 0,
         latestVersionName: appCfg.latestVersionName ?? '—',
         announcementEnabled: appCfg.announcementEnabled ?? false,
         announcementTitle: appCfg.announcementTitle ?? '',
+        announcementMessage: appCfg.announcementMessage ?? '',
+        updatedAt: appCfg.updatedAt?.toDate?.()?.toISOString() ?? null,
         featureFlags: {
           verificationEnabled: appCfg.verificationEnabled ?? true,
           paymentsEnabled: appCfg.paymentsEnabled ?? true,

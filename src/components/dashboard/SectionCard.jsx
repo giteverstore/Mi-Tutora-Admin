@@ -11,8 +11,12 @@ function SectionCard({ title, subtitle, action, children, sx, contentSx }) {
       {title && (
         <>
           <Box sx={{ px: 2, pt: 2, pb: 1.5 }}>
-            <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
-              <Box>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={1}
+              sx={{ alignItems: { xs: 'flex-start', sm: 'flex-start' }, justifyContent: 'space-between' }}
+            >
+              <Box sx={{ minWidth: 0 }}>
                 <Typography variant="subtitle1" fontWeight={700}>
                   {title}
                 </Typography>
@@ -22,7 +26,11 @@ function SectionCard({ title, subtitle, action, children, sx, contentSx }) {
                   </Typography>
                 )}
               </Box>
-              {action}
+              {action && (
+                <Box sx={{ flexShrink: 0 }}>
+                  {action}
+                </Box>
+              )}
             </Stack>
           </Box>
           <Divider />

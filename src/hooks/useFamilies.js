@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getFamilies,
   suspendFamily as serviceSuspend,
@@ -13,26 +14,19 @@ const INITIAL_FILTERS = {
   city: ALL_VALUE,
 };
 
+const FAMILIES_KEY = ['families'];
+// Stable fallback reference — `data ?? []` would create a new array (and
+// invalidate every memo/callback that depends on it) on each render before
+// the query resolves.
+const EMPTY_FAMILIES = [];
+
 export default function useFamilies() {
-  const [families, setFamilies] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState(INITIAL_FILTERS);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    getFamilies()
-      .then((data) => {
-        if (!cancelled) { setFamilies(data); setLoading(false); }
-      })
-      .catch((err) => {
-        if (!cancelled) { setError(err); setLoading(false); }
-      });
-    return () => { cancelled = true; };
-  }, []);
+  const { data, isPending, error } = useQuery({ queryKey: FAMILIES_KEY, queryFn: getFamilies });
+  const families = data ?? EMPTY_FAMILIES;
 
   const setFilter = useCallback((key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
@@ -77,39 +71,53 @@ export default function useFamilies() {
     [families],
   );
 
-  const updateLocal = useCallback((id, changes) => {
-    setFamilies((prev) => prev.map((f) => (f.id === id ? { ...f, ...changes } : f)));
-  }, []);
+  const patchFamily = useCallback(
+    (id, changes) => {
+      queryClient.setQueryData(FAMILIES_KEY, (prev) =>
+        prev?.map((f) => (f.id === id ? { ...f, ...changes } : f)),
+      );
+    },
+    [queryClient],
+  );
+
+  const suspendMutation = useMutation({
+    mutationFn: ({ id, reason, name }) => serviceSuspend(id, reason, name),
+    onSuccess: (_result, { id, reason }) => patchFamily(id, { accountStatus: 'suspended', statusReason: reason ?? '' }),
+  });
+
+  const reactivateMutation = useMutation({
+    mutationFn: ({ id, name }) => serviceReactivate(id, name),
+    onSuccess: (_result, { id }) => patchFamily(id, { accountStatus: 'active', statusReason: '' }),
+  });
+
+  const terminateMutation = useMutation({
+    mutationFn: ({ id }) => serviceTerminate(id),
+    onSuccess: (_result, { id }) => patchFamily(id, { accountStatus: 'terminated' }),
+  });
 
   const suspend = useCallback(
-    async (id, reason) => {
-      await serviceSuspend(id, reason);
-      updateLocal(id, { accountStatus: 'suspended', statusReason: reason ?? '' });
+    (id, reason) => {
+      const family = families.find((f) => f.id === id);
+      return suspendMutation.mutateAsync({ id, reason, name: family?.name });
     },
-    [updateLocal],
+    [families, suspendMutation],
   );
 
   const reactivate = useCallback(
-    async (id) => {
-      await serviceReactivate(id);
-      updateLocal(id, { accountStatus: 'active', statusReason: '' });
+    (id) => {
+      const family = families.find((f) => f.id === id);
+      return reactivateMutation.mutateAsync({ id, name: family?.name });
     },
-    [updateLocal],
+    [families, reactivateMutation],
   );
 
-  const terminate = useCallback(
-    async (id) => {
-      await serviceTerminate(id);
-      updateLocal(id, { accountStatus: 'terminated' });
-    },
-    [updateLocal],
-  );
+  const terminate = useCallback((id) => terminateMutation.mutateAsync({ id }), [terminateMutation]);
 
   return {
     families,
     filteredFamilies,
     summary,
-    loading,
+    loading: isPending,
     error,
     searchTerm,
     setSearchTerm,

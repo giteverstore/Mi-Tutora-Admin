@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import AppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
@@ -24,10 +24,12 @@ import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
 import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
 import SchoolOutlinedIcon from '@mui/icons-material/SchoolOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
+import KeyboardOutlinedIcon from '@mui/icons-material/KeyboardOutlined';
+import MenuOutlinedIcon from '@mui/icons-material/MenuOutlined';
 import InfoRow from '../common/InfoRow';
-import GlobalSearch from '../common/GlobalSearch';
-import { DRAWER_WIDTH, APP_NAME } from '../../utils/constants';
+import { DRAWER_WIDTH, DRAWER_WIDTH_COMPACT, APP_NAME } from '../../utils/constants';
 import { useAuth } from '../../context/AuthContext';
+import { useKeyboardShortcuts } from '../../context/KeyboardShortcutsContext';
 
 function getInitials(name) {
   return name
@@ -38,22 +40,11 @@ function getInitials(name) {
     .toUpperCase();
 }
 
-function TopAppBar() {
+function TopAppBar({ onMenuClick }) {
   const { user, logout } = useAuth();
+  const { openCommandPalette, openShortcutsHelp } = useKeyboardShortcuts();
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, []);
 
   const handleLogout = async () => {
     setMenuAnchor(null);
@@ -66,29 +57,59 @@ function TopAppBar() {
         position="fixed"
         elevation={0}
         sx={{
-          width: { sm: `calc(100% - ${DRAWER_WIDTH}px)` },
-          ml: { sm: `${DRAWER_WIDTH}px` },
+          width: {
+            xs: '100%',
+            sm: `calc(100% - ${DRAWER_WIDTH_COMPACT}px)`,
+            lg: `calc(100% - ${DRAWER_WIDTH}px)`,
+          },
+          ml: { xs: 0, sm: `${DRAWER_WIDTH_COMPACT}px`, lg: `${DRAWER_WIDTH}px` },
         }}
       >
         <Toolbar sx={{ gap: 1.5 }}>
-          <SchoolOutlinedIcon />
-          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
+          <IconButton
+            color="inherit"
+            edge="start"
+            onClick={onMenuClick}
+            aria-label="Open navigation menu"
+            sx={{ display: { xs: 'inline-flex', sm: 'none' } }}
+          >
+            <MenuOutlinedIcon />
+          </IconButton>
+          <SchoolOutlinedIcon aria-hidden="true" sx={{ display: { xs: 'none', sm: 'block' } }} />
+          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1, minWidth: 0 }}>
             {APP_NAME}
           </Typography>
 
-          <Tooltip title="Search (Ctrl+K)">
-            <IconButton color="inherit" onClick={() => setSearchOpen(true)}>
+          <Tooltip title="Search (Ctrl+K or /)">
+            <IconButton color="inherit" onClick={openCommandPalette} aria-label="Open command palette">
               <SearchOutlinedIcon />
             </IconButton>
           </Tooltip>
 
+          <Tooltip title="Keyboard shortcuts (?)">
+            <IconButton
+              color="inherit"
+              onClick={openShortcutsHelp}
+              aria-label="View keyboard shortcuts"
+              sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
+            >
+              <KeyboardOutlinedIcon />
+            </IconButton>
+          </Tooltip>
+
           <Tooltip title="Notifications">
-            <IconButton color="inherit">
+            <IconButton color="inherit" aria-label="Notifications" sx={{ display: { xs: 'none', sm: 'inline-flex' } }}>
               <NotificationsNoneOutlinedIcon />
             </IconButton>
           </Tooltip>
           <Box sx={{ ml: 1 }}>
-            <IconButton onClick={(event) => setMenuAnchor(event.currentTarget)} size="small">
+            <IconButton
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+              size="small"
+              aria-label="Account menu"
+              aria-haspopup="true"
+              aria-expanded={Boolean(menuAnchor)}
+            >
               <Avatar sx={{ width: 34, height: 34, bgcolor: 'secondary.main', color: 'secondary.contrastText' }}>
                 {user ? getInitials(user.name) : 'A'}
               </Avatar>
@@ -97,9 +118,12 @@ function TopAppBar() {
         </Toolbar>
       </AppBar>
 
-      <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
-
-      <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+      <Menu
+        anchorEl={menuAnchor}
+        open={Boolean(menuAnchor)}
+        onClose={() => setMenuAnchor(null)}
+        slotProps={{ list: { 'aria-label': 'Account menu' } }}
+      >
         <Box sx={{ px: 2, py: 1.5, minWidth: 200 }}>
           <Typography variant="subtitle2" fontWeight={700} noWrap>
             {user?.name}
@@ -120,6 +144,18 @@ function TopAppBar() {
           </ListItemIcon>
           <ListItemText>Profile</ListItemText>
         </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setMenuAnchor(null);
+            openShortcutsHelp();
+          }}
+        >
+          <ListItemIcon>
+            <KeyboardOutlinedIcon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>Keyboard Shortcuts</ListItemText>
+        </MenuItem>
+        <Divider />
         <MenuItem onClick={handleLogout}>
           <ListItemIcon>
             <LogoutOutlinedIcon fontSize="small" />

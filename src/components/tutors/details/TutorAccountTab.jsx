@@ -7,7 +7,6 @@ import Divider from '@mui/material/Divider';
 import Box from '@mui/material/Box';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import NoteOutlinedIcon from '@mui/icons-material/NoteOutlined';
-import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined';
 import StatusChip from '../../management/StatusChip';
 import ConfirmationDialog from '../../management/ConfirmationDialog';
 import InfoRow from '../../common/InfoRow';

@@ -1,15 +1,26 @@
 import { VerificationRepository } from '../repositories/verificationRepository';
+import { logActivity, ACTIVITY_TYPES } from './adminActivityService';
 
 export function getVerificationQueue() {
   return VerificationRepository.getQueue();
+}
+
+// Live counterpart of getVerificationQueue() for the dashboard's pending sample — pass { limitCount, onError }.
+export function subscribeToPendingQueue(onData, options) {
+  return VerificationRepository.subscribeToPendingQueue(onData, options);
 }
 
 export function getVerificationHistory(tutorId) {
   return VerificationRepository.getHistory(tutorId);
 }
 
-export function approveVerification(tutorId) {
-  return VerificationRepository.approveVerification(tutorId);
+export async function approveVerification(tutorId, tutorName) {
+  await VerificationRepository.approveVerification(tutorId);
+  logActivity(ACTIVITY_TYPES.VERIFICATION_APPROVED, `Verification approved for "${tutorName || tutorId}"`, {
+    entityType: 'tutor',
+    entityId: tutorId,
+    entityName: tutorName ?? null,
+  }).catch((err) => console.error('[adminActivityService] logActivity failed:', err));
 }
 
 export function rejectVerification(tutorId, reason) {

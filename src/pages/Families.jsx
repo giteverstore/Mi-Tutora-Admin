@@ -32,6 +32,7 @@ import FamilyApplicationsTab from '../components/families/details/FamilyApplicat
 import FamilyReportsTab from '../components/families/details/FamilyReportsTab';
 import FamilyAccountTab from '../components/families/details/FamilyAccountTab';
 import useFamilies from '../hooks/useFamilies';
+import { useTablePagination } from '../hooks/useTablePagination';
 
 const FAMILY_FILTERS = getFamilyFilters();
 
@@ -60,6 +61,8 @@ function Families() {
     () => families.find((f) => f.id === selectedId) ?? null,
     [families, selectedId],
   );
+
+  const { pageRows, paginationConfig } = useTablePagination(filteredFamilies);
 
   const summaryCards = [
     { id: 'totalFamilies',        label: 'Total Families',        value: summary.totalFamilies,        icon: FamilyRestroomOutlinedIcon, color: 'primary' },
@@ -143,7 +146,8 @@ function Families() {
 
       <EntityTable
         columns={familyTableColumns}
-        rows={filteredFamilies}
+        rows={pageRows}
+        paginationConfig={paginationConfig}
         loading={loading}
         onRowClick={handleView}
         renderRowActions={(family) => (
@@ -155,11 +159,15 @@ function Families() {
             onRequestTerminate={(f) => setRowAction({ type: 'terminate', family: f })}
           />
         )}
-        emptyState={{
-          icon: SearchOffOutlinedIcon,
-          title: 'No families match your search',
-          description: 'Try adjusting your search term or filters.',
-        }}
+        emptyState={
+          families.length === 0
+            ? { title: 'No families yet', description: 'Families who register on the platform will appear here.' }
+            : {
+                icon: SearchOffOutlinedIcon,
+                title: 'No families match your search',
+                description: 'Try adjusting your search term or filters.',
+              }
+        }
       />
 
       <EntityDetailsDrawer

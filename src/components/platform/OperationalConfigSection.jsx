@@ -120,7 +120,7 @@ function OperationalConfigSection({ config, onSave }) {
       title="Operational Configuration"
       description="Platform timing and capacity limits. Changes take effect immediately for new sessions."
       footer={
-        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', width: '100%' }}>
+        <Stack direction="row" spacing={2} sx={{ alignItems: 'center', width: '100%', flexWrap: 'wrap', rowGap: 1 }}>
           <Button
             variant="contained"
             size="small"

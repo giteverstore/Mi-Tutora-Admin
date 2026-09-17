@@ -33,6 +33,7 @@ function SearchToolbar({ placeholder = 'Search...', onSearch, debounceMs = 300 }
       onChange={handleChange}
       slotProps={{
         input: {
+          'aria-label': placeholder,
           startAdornment: (
             <InputAdornment position="start">
               <SearchOutlinedIcon fontSize="small" />
@@ -40,7 +41,7 @@ function SearchToolbar({ placeholder = 'Search...', onSearch, debounceMs = 300 }
           ),
           endAdornment: value ? (
             <InputAdornment position="end">
-              <IconButton size="small" onClick={handleClear} edge="end">
+              <IconButton size="small" onClick={handleClear} edge="end" aria-label="Clear search">
                 <ClearOutlinedIcon fontSize="small" />
               </IconButton>
             </InputAdornment>

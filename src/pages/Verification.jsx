@@ -33,6 +33,7 @@ import VerificationDecisionTab from '../components/verification/details/Verifica
 import VerificationNotesTab from '../components/verification/details/VerificationNotesTab';
 import VerificationTimelineTab from '../components/verification/details/VerificationTimelineTab';
 import useVerificationQueue from '../hooks/useVerificationQueue';
+import { useTablePagination } from '../hooks/useTablePagination';
 
 const VERIFICATION_FILTERS = getVerificationFilters();
 
@@ -61,6 +62,8 @@ function Verification() {
   const [rowActionReason, setRowActionReason] = useState('');
 
   const selectedItem = useMemo(() => cases.find((item) => item.id === selectedId) ?? null, [cases, selectedId]);
+
+  const { pageRows, paginationConfig } = useTablePagination(filteredCases);
 
   const summaryCards = [
     { id: 'pending',      label: 'Pending Verification', value: summary.pending,      icon: HourglassEmptyOutlinedIcon, color: 'warning' },
@@ -143,7 +146,8 @@ function Verification() {
 
       <EntityTable
         columns={verificationTableColumns}
-        rows={filteredCases}
+        rows={pageRows}
+        paginationConfig={paginationConfig}
         loading={loading}
         onRowClick={handleReview}
         renderRowActions={(item) => (
